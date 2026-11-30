@@ -1,0 +1,16 @@
+bin/
+obj/
+node_modules/
+dist/
+.dotnet-home/
+.data-protection-keys/
+.vs/
+Client/bin/
+Client/obj/
+Client/publish/
+publish/
+.env
+.env.*
+!.env.example
+*.user
+*.suo
