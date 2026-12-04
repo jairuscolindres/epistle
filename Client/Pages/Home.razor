@@ -1,0 +1,139 @@
+@page "/"
+@using System.Net.Http.Headers
+@using System.Net.Http.Json
+@using System.Text.Json
+@inject HttpClient Http
+@inject IJSRuntime JS
+
+<PageTitle>Epistle — letters worth keeping</PageTitle>
+
+<header class="topbar">
+    <a class="brand" href="#top">Epistle<span>✿</span></a>
+    <nav><a href="#editor">Writing desk</a><a href="#bouquets">Bouquets</a><a href="#community">Community</a><button class="quiet" @onclick="ToggleAuth">@(session is null ? "Sign in" : "Sign out")</button></nav>
+</header>
+
+<main id="top">
+    <section class="hero">
+        <div><p class="eyebrow">A little more personal</p><h1>Some things are<br /><em>better in a letter.</em></h1><p class="lede">Make something lovely, keep it close, or share a bouquet with the community.</p><a class="primary" href="#editor">Start a letter <span>↗</span></a></div>
+        <div class="hero-art"><div class="sun"></div><span class="flower f1">✿</span><span class="flower f2">✽</span><span class="flower f3">❀</span><div class="paper-note">For someone<br />you love,<br /><i>always.</i></div></div>
+    </section>
+
+    <section class="desk section" id="editor">
+        <div class="section-head"><div><p class="eyebrow">The writing desk</p><h2>Compose a letter</h2></div><button class="secondary" @onclick="GoBouquets">＋ Add a bouquet</button></div>
+        <div class="editor-grid">
+            <aside class="sticker-panel"><p class="eyebrow">Little details</p>@foreach(var sticker in stickers){<button class="sticker" @onclick="()=>AddSticker(sticker)"><span>@sticker</span><small>Place on letter</small></button>}<p class="hint">Click a sticker to add it. Click one on the page to remove it.</p></aside>
+            <article class="letter-paper" id="letterPaper">
+                <input class="title-input" @bind="letterTitle" placeholder="A note to keep" maxlength="120" />
+                <textarea class="letter-text" @bind="letterText" placeholder="Dear you,&#10;&#10;I was thinking about you today…&#10;&#10;With love,"></textarea>
+                <div class="placed-stickers">@foreach(var (sticker,index) in letterStickers.Select((value,index)=>(value,index))){<button title="Remove sticker" @onclick="()=>RemoveSticker(index)">@sticker</button>}</div>
+                @if(attachedBouquet is not null){<div class="letter-bouquet"><strong>@attachedBouquet.Title</strong><span>@FlowerLine(attachedBouquet.Config)</span><button class="link" @onclick="()=>attachedBouquet=null">Remove</button></div>}
+            </article>
+        </div>
+        <div class="save-row"><div class="save-actions"><button class="secondary" @onclick="NewLetter">New design</button><button class="secondary" @onclick="ExportLetter">Download PNG</button><button class="primary" @onclick="SaveLetter">@(currentLetterId is null ? "Save letter" : "Update letter") <span>↗</span></button></div><span class="hint">Your designs stay in your private library.</span></div>
+    </section>
+
+    <section class="section bouquet-section" id="bouquets">
+        <div class="section-head"><div><p class="eyebrow">Gathered for you</p><h2>Build a small bouquet</h2></div><button class="secondary" @onclick="ResetBouquet">New bouquet</button></div>
+        <div class="builder">
+            <div class="bouquet-preview"><div class="bouquet-title-preview">@bouquetTitle</div><div class="bouquet-flowers">@foreach(var f in AllFlowers()){<span>@f</span>}</div><div class="wrap-preview">@bouquet.Wrap</div></div>
+            <div class="controls">
+                <label>Title<input @bind="bouquetTitle" maxlength="120" /></label>
+                <FlowerChoices Title="Main flowers" Options="@(new[]{"🌷","🌹","🌻","🌺","🪷"})" Selected="bouquet.Main" Changed="Touch" />
+                <FlowerChoices Title="Secondary flowers" Options="@(new[]{"🌼","🌸","💐","🪻","🌷"})" Selected="bouquet.Secondary" Changed="Touch" />
+                <FlowerChoices Title="Fillers" Options="@(new[]{"🌿","🍃","✨","🌱","🌾"})" Selected="bouquet.Fillers" Changed="Touch" />
+                <label>Custom wrap<input @bind="bouquet.Wrap" placeholder="e.g. a little something" maxlength="50" /></label>
+                <label class="check"><input type="checkbox" @bind="bouquetPublic" /> Share this bouquet with the community</label>
+                <div class="save-actions"><button class="secondary" @onclick="ExportBouquet">Download PNG</button><button class="primary" @onclick="SaveBouquet">@(currentBouquetId is null ? "Save bouquet" : "Update bouquet")</button><button class="link" @onclick="AttachBouquet">Attach to letter</button></div>
+            </div>
+        </div>
+        <div class="library-row"><div><p class="eyebrow">Your bouquet shelf</p><div class="card-row">@foreach(var b in bouquets.Where(x=>!x.IsPremade)){<article class="design-card">@if(!string.IsNullOrWhiteSpace(b.ArtworkUrl)){<img class="art-preview" src="@b.ArtworkUrl" alt="Bouquet: @b.Title" />}<button class="card-main" @onclick="()=>EditBouquet(b)"><strong>@b.Title</strong><span>@FlowerLine(b.Config)</span><small>Open to edit</small></button><div class="card-actions"><button class="link" @onclick="()=>DuplicateBouquet(b)">Duplicate</button><button class="link danger" @onclick="()=>DeleteBouquet(b)">Delete</button></div></article>}</div></div><div><p class="eyebrow">Ready-made</p><div class="card-row">@foreach(var b in bouquets.Where(x=>x.IsPremade)){<button class="design-card" @onclick="()=>EditBouquet(b)"><strong>@b.Title</strong><span>@FlowerLine(b.Config)</span><small>Use this bouquet</small></button>}</div></div></div>
+    </section>
+
+    <section class="section community" id="community"><div><p class="eyebrow">From the community</p><h2>Flowers from other desks</h2></div><div class="gallery">@foreach(var b in community){<article class="community-card"><strong>@b.Title</strong>@if(!string.IsNullOrWhiteSpace(b.ArtworkUrl)){<img class="art-preview" src="@b.ArtworkUrl" alt="Bouquet: @b.Title" />}<div class="gallery-flowers">@FlowerLine(b.Config)</div><small>by @b.Creator</small><button class="secondary" @onclick="()=>ReuseBouquet(b)">Reuse bouquet</button></article>}@if(community.Count==0){<p class="hint">Community bouquets will appear here.</p>}</div></section>
+
+    <section class="section library" id="library"><div><p class="eyebrow">Saved with care</p><h2>Your letter shelf</h2><button class="secondary" @onclick="LoadLibrary">Refresh shelf</button></div><div class="card-row letter-shelf">@foreach(var l in letters){<article class="design-card">@if(!string.IsNullOrWhiteSpace(l.ArtworkUrl)){<img class="art-preview" src="@l.ArtworkUrl" alt="Letter: @l.Title" />}<button class="card-main" @onclick="()=>EditLetter(l)"><strong>@l.Title</strong><small>Updated @l.UpdatedAt.ToLocalTime().ToString("MMM d, yyyy")</small></button><div class="card-actions"><button class="link" @onclick="()=>DuplicateLetter(l)">Duplicate</button><button class="link danger" @onclick="()=>DeleteLetter(l)">Delete</button></div></article>}@if(letters.Count==0){<p class="hint">Sign in to keep designs in your library.</p>}</div></section>
+</main>
+
+@if(authOpen){<div class="overlay" @onclick="()=>authOpen=false"><section class="auth-card" @onclick:stopPropagation><button class="close" @onclick="()=>authOpen=false">×</button><p class="eyebrow">Welcome to the writing desk</p><h2>@(signingUp?"Create your account":"Sign in")</h2>@if(signingUp){<label>Display name<input @bind="displayName" /></label>}<label>Email<input type="email" @bind="authEmail" /></label><label>Password<input type="password" @bind="authPassword" /></label><button class="primary full" @onclick="SubmitAuth">@(signingUp?"Create account":"Sign in")</button><button class="link" @onclick="()=>signingUp=!signingUp">@(signingUp?"I already have an account":"Create an account")</button></section></div>}
+@if(!string.IsNullOrWhiteSpace(notice)){<div class="toast">@notice</div>}
+
+@code {
+    private readonly string[] stickers = ["✿", "♡", "✦", "❀", "☼", "✉"];
+    private readonly List<string> letterStickers = [];
+    private string letterTitle = "";
+    private string letterText = "";
+    private string bouquetTitle = "A little something";
+    private BouquetConfig bouquet = new();
+    private bool bouquetPublic;
+    private BouquetRecord? attachedBouquet;
+    private Guid? currentLetterId;
+    private Guid? currentBouquetId;
+    private string? currentLetterImagePath;
+    private string? currentBouquetImagePath;
+    private bool currentBouquetWasPublic;
+    private string savedLetterSnapshot = "";
+    private string savedBouquetSnapshot = "";
+    private AuthSession? session;
+    private bool authOpen;
+    private bool signingUp;
+    private string authEmail = "";
+    private string authPassword = "";
+    private string displayName = "";
+    private string notice = "";
+    private List<LetterRecord> letters = [];
+    private List<BouquetRecord> bouquets = [];
+    private List<BouquetRecord> community = [];
+    private string supabaseUrl = "";
+    private string anonKey = "";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender) {
+        if(!firstRender) return;
+        savedLetterSnapshot=LetterSnapshot(); savedBouquetSnapshot=BouquetSnapshot();
+        try {
+            var cfg=await Http.GetFromJsonAsync<AppConfig>("/api/config"); supabaseUrl=cfg?.SupabaseUrl??""; anonKey=cfg?.SupabaseAnonKey??"";
+            if(!string.IsNullOrWhiteSpace(anonKey)) { await JS.InvokeVoidAsync("epistle.initialize",supabaseUrl,anonKey); session=await JS.InvokeAsync<AuthSession?>("epistle.getSession"); await SetToken(); if(session is not null) await LoadLibrary(); }
+            community=await Http.GetFromJsonAsync<List<BouquetRecord>>("/api/bouquets?view=community")??[];
+        } catch(Exception ex) { notice="Could not load the writing desk: "+ex.Message; StateHasChanged(); }
+        StateHasChanged();
+    }
+    private async Task SetToken(){Http.DefaultRequestHeaders.Authorization=session is null?null:new AuthenticationHeaderValue("Bearer",session.AccessToken);}
+    private async Task ToggleAuth(){if(session is not null){try{await JS.InvokeVoidAsync("epistle.signOut");session=null;await SetToken();letters=[];Toast("Signed out.");}catch(Exception ex){Toast(ex.Message);}}else authOpen=true;}
+    private async Task SubmitAuth(){try{if(string.IsNullOrWhiteSpace(anonKey))throw new InvalidOperationException("Add SUPABASE_ANON_KEY to .env, then restart the app.");session=signingUp?await JS.InvokeAsync<AuthSession?>("epistle.signUp",authEmail,authPassword,displayName):await JS.InvokeAsync<AuthSession?>("epistle.signIn",authEmail,authPassword);if(session is null){Toast("Confirm your account, then sign in.");return;}await SetToken();await Http.PutAsJsonAsync("/api/profile",new{displayName});authOpen=false;await LoadLibrary();Toast("Your writing desk is ready.");}catch(Exception ex){Toast(ex.Message);}}
+    private async Task LoadLibrary(){if(session is null)return;try{letters=await Http.GetFromJsonAsync<List<LetterRecord>>("/api/letters")??[];bouquets=await Http.GetFromJsonAsync<List<BouquetRecord>>("/api/bouquets")??[];community=await Http.GetFromJsonAsync<List<BouquetRecord>>("/api/bouquets?view=community")??[];foreach(var l in letters)if(!string.IsNullOrWhiteSpace(l.ImagePath))l.ArtworkUrl=await JS.InvokeAsync<string>("epistle.imageUrl","epistle-private",l.ImagePath);foreach(var b in bouquets.Concat(community).DistinctBy(x=>x.Id))if(!string.IsNullOrWhiteSpace(b.ImagePath))b.ArtworkUrl=await JS.InvokeAsync<string>("epistle.imageUrl",b.IsPublic?"epistle-community":"epistle-private",b.ImagePath);}catch(Exception ex){Toast("Could not load saved work: "+ex.Message);}}
+    private async Task SaveLetter(){if(session is null){authOpen=true;Toast("Sign in to save your letter.");return;}try{var id=Guid.NewGuid();var path=await UploadArtwork("epistle-private",$"{session.UserId}/{id:N}.png",await JS.InvokeAsync<string>("epistle.exportLetter",letterTitle,letterText,letterStickers,attachedBouquet is null?null:ConfigDto(attachedBouquet.Config)));var data=new{title=string.IsNullOrWhiteSpace(letterTitle)?"Untitled letter":letterTitle,config=new{title=letterTitle,text=letterText,stickers=letterStickers,bouquet=attachedBouquet is null?null:ConfigDto(attachedBouquet.Config)},imagePath=path,bouquetId=attachedBouquet?.Id};var wasUpdate=currentLetterId is not null;HttpResponseMessage response;if(!wasUpdate)response=await Http.PostAsJsonAsync("/api/letters",data);else response=await Http.PutAsJsonAsync($"/api/letters/{currentLetterId}",data);response.EnsureSuccessStatusCode();var saved=await response.Content.ReadFromJsonAsync<IdResult>();if(!wasUpdate)currentLetterId=saved?.Id;if(wasUpdate&&!string.IsNullOrWhiteSpace(currentLetterImagePath))await JS.InvokeVoidAsync("epistle.removeArtwork","epistle-private",currentLetterImagePath);currentLetterImagePath=path;savedLetterSnapshot=LetterSnapshot();await LoadLibrary();Toast("Letter saved to your shelf.");}catch(Exception ex){Toast("Could not save letter: "+ex.Message);}}
+    private async Task DeleteLetter(LetterRecord l){if(!await JS.InvokeAsync<bool>("confirm","Delete this saved letter? This cannot be undone."))return;try{var r=await Http.DeleteAsync($"/api/letters/{l.Id}");r.EnsureSuccessStatusCode();if(!string.IsNullOrWhiteSpace(l.ImagePath))await JS.InvokeVoidAsync("epistle.removeArtwork","epistle-private",l.ImagePath);letters.Remove(l);if(currentLetterId==l.Id){currentLetterId=null;currentLetterImagePath=null;savedLetterSnapshot=LetterSnapshot();}Toast("Letter removed.");}catch(Exception ex){Toast(ex.Message);}}
+    private async Task EditLetter(LetterRecord l){if(HasUnsavedLetter&&!await JS.InvokeAsync<bool>("confirm","You have unsaved letter changes. Switch designs and discard them?"))return;currentLetterId=l.Id;currentLetterImagePath=l.ImagePath;letterTitle=l.Title;letterText=l.Config.TryGetProperty("text",out var t)?t.GetString()??"":"";letterStickers.Clear();if(l.Config.TryGetProperty("stickers",out var a)&&a.ValueKind==JsonValueKind.Array)letterStickers.AddRange(a.EnumerateArray().Select(x=>x.GetString()??""));attachedBouquet=null;if(l.Config.TryGetProperty("bouquet",out var b)&&b.ValueKind==JsonValueKind.Object){var cfg=b.Deserialize<BouquetConfig>();if(cfg is not null)attachedBouquet=new BouquetRecord{Id=l.BouquetId,Title="Attached bouquet",Config=JsonDocument.Parse(JsonSerializer.Serialize(cfg)).RootElement};}savedLetterSnapshot=LetterSnapshot();await GoEditor();}
+    private async Task DuplicateLetter(LetterRecord l){await EditLetter(l);currentLetterId=null;letterTitle+=" (copy)";await SaveLetter();}
+    private async Task NewLetter(){if(HasUnsavedLetter&&!await JS.InvokeAsync<bool>("confirm","Start a new letter? Unsaved changes will be lost."))return;currentLetterId=null;currentLetterImagePath=null;letterTitle="";letterText="";letterStickers.Clear();attachedBouquet=null;savedLetterSnapshot=LetterSnapshot();}
+    private async Task SaveBouquet(){if(session is null){authOpen=true;Toast("Sign in to save a bouquet.");return;}try{var id=Guid.NewGuid();var bucket=bouquetPublic?"epistle-community":"epistle-private";var path=await UploadArtwork(bucket,$"{session.UserId}/{id:N}.png",await JS.InvokeAsync<string>("epistle.exportBouquet",bouquetTitle,AllFlowers(),bouquet.Wrap));var data=new{title=bouquetTitle,config=bouquet,imagePath=path,isPublic=bouquetPublic};var wasUpdate=currentBouquetId is not null;HttpResponseMessage r=!wasUpdate?await Http.PostAsJsonAsync("/api/bouquets",data):await Http.PutAsJsonAsync($"/api/bouquets/{currentBouquetId}",data);r.EnsureSuccessStatusCode();var result=await r.Content.ReadFromJsonAsync<IdResult>();if(!wasUpdate)currentBouquetId=result?.Id;if(wasUpdate&&!string.IsNullOrWhiteSpace(currentBouquetImagePath))await JS.InvokeVoidAsync("epistle.removeArtwork",currentBouquetWasPublic?"epistle-community":"epistle-private",currentBouquetImagePath);currentBouquetImagePath=path;currentBouquetWasPublic=bouquetPublic;savedBouquetSnapshot=BouquetSnapshot();await LoadLibrary();Toast("Bouquet saved.");}catch(Exception ex){Toast("Could not save bouquet: "+ex.Message);}}
+    private async Task<string> UploadArtwork(string bucket,string path,string dataUrl){var raw=dataUrl[(dataUrl.IndexOf(',')+1)..];return await JS.InvokeAsync<string>("epistle.upload",bucket,path,raw);}
+    private async Task ExportLetter(){var data=await JS.InvokeAsync<string>("epistle.exportLetter",letterTitle,letterText,letterStickers,attachedBouquet is null?null:ConfigDto(attachedBouquet.Config));await JS.InvokeVoidAsync("epistle.download",data,FileName(letterTitle)+".png");}
+    private async Task ExportBouquet(){var data=await JS.InvokeAsync<string>("epistle.exportBouquet",bouquetTitle,AllFlowers(),bouquet.Wrap);await JS.InvokeVoidAsync("epistle.download",data,FileName(bouquetTitle)+".png");}
+    private async Task ReuseBouquet(BouquetRecord b){if(session is null){authOpen=true;return;}if(HasUnsavedBouquet&&!await JS.InvokeAsync<bool>("confirm","Discard the unsaved bouquet and reuse this one?"))return;try{var r=await Http.PostAsync($"/api/bouquets/{b.Id}/reuse",null);r.EnsureSuccessStatusCode();var saved=await r.Content.ReadFromJsonAsync<IdResult>();bouquetTitle=b.Title+" (copy)";bouquet=b.Config.Deserialize<BouquetConfig>()??new();currentBouquetId=saved?.Id;currentBouquetImagePath=null;bouquetPublic=false;currentBouquetWasPublic=false;savedBouquetSnapshot=BouquetSnapshot();await GoBouquets();await LoadLibrary();Toast("A copy was added to your bouquet shelf.");}catch(Exception ex){Toast(ex.Message);}}
+    private async Task EditBouquet(BouquetRecord b){if(HasUnsavedBouquet&&!await JS.InvokeAsync<bool>("confirm","You have unsaved bouquet changes. Switch designs and discard them?"))return;bouquetTitle=b.Title;bouquet=b.Config.Deserialize<BouquetConfig>()??new();currentBouquetId=b.IsPremade?null:b.Id;currentBouquetImagePath=b.ImagePath;currentBouquetWasPublic=b.IsPublic;bouquetPublic=b.IsPublic;savedBouquetSnapshot=BouquetSnapshot();}
+    private async Task ResetBouquet(){if(HasUnsavedBouquet&&!await JS.InvokeAsync<bool>("confirm","Start a new bouquet and discard these changes?"))return;bouquetTitle="A little something";bouquet=new();bouquetPublic=false;currentBouquetId=null;currentBouquetImagePath=null;currentBouquetWasPublic=false;savedBouquetSnapshot=BouquetSnapshot();}
+    private async Task DuplicateBouquet(BouquetRecord b){await ReuseBouquet(b);}
+    private async Task DeleteBouquet(BouquetRecord b){if(!await JS.InvokeAsync<bool>("confirm","Delete this bouquet? This cannot be undone."))return;try{var r=await Http.DeleteAsync($"/api/bouquets/{b.Id}");r.EnsureSuccessStatusCode();if(!string.IsNullOrWhiteSpace(b.ImagePath))await JS.InvokeVoidAsync("epistle.removeArtwork",b.IsPublic?"epistle-community":"epistle-private",b.ImagePath);bouquets.Remove(b);if(currentBouquetId==b.Id){bouquetTitle="A little something";bouquet=new();bouquetPublic=false;currentBouquetId=null;currentBouquetImagePath=null;currentBouquetWasPublic=false;savedBouquetSnapshot=BouquetSnapshot();}Toast("Bouquet removed.");}catch(Exception ex){Toast(ex.Message);}}
+    private async Task AttachBouquet(){attachedBouquet=new(){Id=currentBouquetId,Title=bouquetTitle,Config=JsonDocument.Parse(JsonSerializer.Serialize(bouquet)).RootElement};await GoEditor();Toast("Bouquet attached to your letter.");}
+    private IEnumerable<string> AllFlowers()=>bouquet.Main.Concat(bouquet.Secondary).Concat(bouquet.Fillers);
+    private static string FlowerLine(JsonElement c){try{var b=c.Deserialize<BouquetConfig>()??new();return string.Join(" ",b.Main.Concat(b.Secondary).Concat(b.Fillers));}catch{return "✿";}}
+    private static object ConfigDto(JsonElement e)=>e.Deserialize<BouquetConfig>()??new();
+    private void AddSticker(string s)=>letterStickers.Add(s);
+    private void RemoveSticker(int i)=>letterStickers.RemoveAt(i);
+    private void Touch(){}
+    private bool HasUnsavedLetter=>LetterSnapshot()!=savedLetterSnapshot;
+    private bool HasUnsavedBouquet=>BouquetSnapshot()!=savedBouquetSnapshot;
+    private string LetterSnapshot()=>JsonSerializer.Serialize(new{letterTitle,letterText,letterStickers,bouquet=attachedBouquet?.Config.GetRawText()});
+    private string BouquetSnapshot()=>JsonSerializer.Serialize(new{bouquetTitle,bouquet,bouquetPublic});
+    private async Task GoBouquets()=>await JS.InvokeVoidAsync("epistle.scrollTo","bouquets");
+    private async Task GoEditor()=>await JS.InvokeVoidAsync("epistle.scrollTo","editor");
+    private void Toast(string message){notice=message;_ = ClearNotice();}
+    private async Task ClearNotice(){await Task.Delay(3200);notice="";await InvokeAsync(StateHasChanged);}
+    private static string FileName(string s){var separators=Path.GetInvalidFileNameChars().Append(' ').ToArray();return string.Join('-',s.Split(separators,StringSplitOptions.RemoveEmptyEntries)).ToLowerInvariant();}
+    private sealed class AppConfig{public string? SupabaseUrl{get;set;}public string? SupabaseAnonKey{get;set;}}
+    private sealed class AuthSession{public string AccessToken{get;set;}="";public string UserId{get;set;}="";public string Email{get;set;}="";public string? DisplayName{get;set;}}
+    private sealed class IdResult{public Guid Id{get;set;}}
+    private sealed class LetterRecord{public Guid Id{get;set;}public Guid? BouquetId{get;set;}public string Title{get;set;}="";public JsonElement Config{get;set;}public string? ImagePath{get;set;}public string? ArtworkUrl{get;set;}public DateTime UpdatedAt{get;set;}}
+    private sealed class BouquetRecord{public Guid? Id{get;set;}public string Title{get;set;}="";public JsonElement Config{get;set;}public string? ImagePath{get;set;}public string? ArtworkUrl{get;set;}public bool IsPublic{get;set;}public bool IsPremade{get;set;}public string Creator{get;set;}="";}
+    private sealed class BouquetConfig{public List<string> Main{get;set;}=[];public List<string> Secondary{get;set;}=[];public List<string> Fillers{get;set;}=[];public string Wrap{get;set;}="";}
+}

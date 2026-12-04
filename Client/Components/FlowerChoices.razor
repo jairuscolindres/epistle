@@ -1,0 +1,14 @@
+<div class="flower-group">
+    <strong>@Title</strong>
+    <div class="flower-options">
+        @foreach(var flower in Options){<button class="flower-option @(Selected.Contains(flower)?"active":"")" title="@(Selected.Contains(flower)?"Remove "+flower:"Add "+flower)" @onclick="()=>Toggle(flower)">@flower</button>}
+    </div>
+</div>
+
+@code {
+    [Parameter,EditorRequired] public string Title {get;set;}="";
+    [Parameter,EditorRequired] public string[] Options {get;set;}=[];
+    [Parameter,EditorRequired] public List<string> Selected {get;set;}=[];
+    [Parameter] public EventCallback Changed {get;set;}
+    private async Task Toggle(string flower){if(Selected.Contains(flower))Selected.Remove(flower);else if(Selected.Count<12)Selected.Add(flower);await Changed.InvokeAsync();}
+}
