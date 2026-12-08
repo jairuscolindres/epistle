@@ -1,0 +1,17 @@
+.git/
+.gitignore
+.env
+.env.*
+.vs/
+.dotnet-home/
+.data-protection-keys/
+bin/
+obj/
+publish/
+Client/bin/
+Client/obj/
+Client/publish/
+node_modules/
+dist/
+*.user
+*.suo
