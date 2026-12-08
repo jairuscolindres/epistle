@@ -17,20 +17,22 @@
   <Target Name="CopyBlazorClientToServerOutput" AfterTargets="Build">
     <ItemGroup>
       <BlazorClientFiles Include="$(MSBuildProjectDirectory)\Client\wwwroot\**\*" Exclude="$(MSBuildProjectDirectory)\Client\wwwroot\index.html" />
-      <BlazorClientFiles Include="$(MSBuildProjectDirectory)\Client\bin\$(Configuration)\net10.0\wwwroot\_framework\**\*" />
+      <BlazorClientFrameworkFiles Include="$(MSBuildProjectDirectory)\Client\bin\$(Configuration)\net10.0\wwwroot\_framework\**\*" />
       <BlazorClientIndex Include="$(MSBuildProjectDirectory)\Client\obj\$(Configuration)\net10.0\staticwebassets\htmlassetplaceholders\build\*.html" />
     </ItemGroup>
     <Copy SourceFiles="@(BlazorClientFiles)" DestinationFiles="@(BlazorClientFiles->'$(OutDir)wwwroot\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(BlazorClientFrameworkFiles)" DestinationFiles="@(BlazorClientFrameworkFiles->'$(OutDir)wwwroot\_framework\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(BlazorClientIndex)" DestinationFiles="$(OutDir)wwwroot\index.html" SkipUnchangedFiles="true" />
   </Target>
 
   <Target Name="CopyBlazorClientToPublishOutput" AfterTargets="Publish">
     <ItemGroup>
       <BlazorPublishFiles Include="$(MSBuildProjectDirectory)\Client\wwwroot\**\*" Exclude="$(MSBuildProjectDirectory)\Client\wwwroot\index.html" />
-      <BlazorPublishFiles Include="$(MSBuildProjectDirectory)\Client\bin\$(Configuration)\net10.0\wwwroot\_framework\**\*" />
+      <BlazorPublishFrameworkFiles Include="$(MSBuildProjectDirectory)\Client\bin\$(Configuration)\net10.0\wwwroot\_framework\**\*" />
       <BlazorPublishIndex Include="$(MSBuildProjectDirectory)\Client\obj\$(Configuration)\net10.0\staticwebassets\htmlassetplaceholders\build\*.html" />
     </ItemGroup>
     <Copy SourceFiles="@(BlazorPublishFiles)" DestinationFiles="@(BlazorPublishFiles->'$(PublishDir)wwwroot\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(BlazorPublishFrameworkFiles)" DestinationFiles="@(BlazorPublishFrameworkFiles->'$(PublishDir)wwwroot\_framework\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(BlazorPublishIndex)" DestinationFiles="$(PublishDir)wwwroot\index.html" SkipUnchangedFiles="true" />
   </Target>
 </Project>
