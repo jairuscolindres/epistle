@@ -57,9 +57,9 @@ app.MapGet("/api/config", () => Results.Ok(new {
 })).AllowAnonymous();
 app.MapGet("/favicon.ico", () => Results.Redirect("/favicon.svg")).AllowAnonymous();
 
-app.MapGet("/api/health", async (NpgsqlDataSource db) => {
+app.MapGet("/api/health", async (NpgsqlDataSource db, ILogger<Program> logger) => {
     try { await using var c = await db.OpenConnectionAsync(); await using var cmd = new NpgsqlCommand("select 1", c); await cmd.ExecuteScalarAsync(); return Results.Ok(new { status = "ok", database = "connected" }); }
-    catch { return Results.Problem("Database connection failed.", statusCode: 503); }
+    catch (Exception ex) { logger.LogError(ex, "Database health check failed."); return Results.Problem("Database connection failed.", statusCode: 503); }
 }).AllowAnonymous();
 
 api.MapGet("/profile", async (ClaimsPrincipal principal, NpgsqlDataSource db) => {
