@@ -24,7 +24,7 @@
             <aside class="sticker-panel"><p class="eyebrow">Little details</p>@foreach(var sticker in stickers){<button class="sticker" @onclick="()=>AddSticker(sticker)"><span>@sticker</span><small>Place on letter</small></button>}<p class="hint">Click a sticker to add it. Click one on the page to remove it.</p></aside>
             <article class="letter-paper" id="letterPaper">
                 <input class="title-input" @bind="letterTitle" placeholder="A note to keep" maxlength="120" />
-                <textarea class="letter-text" @bind="letterText" placeholder="Dear you,&#10;&#10;I was thinking about you today…&#10;&#10;With love,"></textarea>
+                <textarea class="letter-text" @bind="letterText" placeholder="@("Dear you,\n\nI was thinking about you today…\n\nWith love,")"></textarea>
                 <div class="placed-stickers">@foreach(var (sticker,index) in letterStickers.Select((value,index)=>(value,index))){<button title="Remove sticker" @onclick="()=>RemoveSticker(index)">@sticker</button>}</div>
                 @if(attachedBouquet is not null){<div class="letter-bouquet"><strong>@attachedBouquet.Title</strong><span>@FlowerLine(attachedBouquet.Config)</span><button class="link" @onclick="()=>attachedBouquet=null">Remove</button></div>}
             </article>
